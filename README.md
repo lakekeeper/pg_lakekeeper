@@ -107,13 +107,15 @@ JOIN pglakekeeper.warehouse w USING (warehouse_id)
 WHERE t.is_live
 ORDER BY 1, 2;
 
--- One table by name. Resolving the namespace first reaches the unique index on
+-- One table by name. Warehouse names are unique within a project, so the lookup
+-- names the project too. Resolving the namespace first reaches the unique index on
 -- (warehouse_id, namespace_id, name); full_name is for display and pattern search.
 SELECT t.full_name, t.metadata_location
 FROM pglakekeeper.namespace n
 JOIN pglakekeeper.tabular t USING (warehouse_id, namespace_id)
 WHERE n.warehouse_id = (SELECT warehouse_id FROM pglakekeeper.warehouse
-                        WHERE warehouse_name = 'demo')
+                        WHERE project_id = '00000000-0000-0000-0000-000000000000'
+                          AND warehouse_name = 'demo')
   AND n.namespace_name = ARRAY['sales', 'eu']
   AND t.name = 'orders';
 
@@ -126,7 +128,7 @@ JOIN pglakekeeper.table_snapshot s
  AND s.snapshot_id = t.current_snapshot_id;
 
 -- Columns carrying a tag, across every table in the catalog.
-SELECT t.full_name, f.name AS column_name, g.tag_name, g.value
+SELECT t.full_name, f.field_id, f.name AS column_name, g.tag_name, g.value
 FROM pglakekeeper.tag g
 JOIN pglakekeeper.iceberg_table t
   ON t.warehouse_id = g.warehouse_id
@@ -140,7 +142,8 @@ WHERE g.target_type = 'column';
 
 -- The document the catalog would serve for one table.
 SELECT jsonb_pretty(pglakekeeper.load_table(
-    (SELECT warehouse_id FROM pglakekeeper.warehouse WHERE warehouse_name = 'demo'),
+    (SELECT warehouse_id FROM pglakekeeper.warehouse
+      WHERE project_id = '00000000-0000-0000-0000-000000000000' AND warehouse_name = 'demo'),
     ARRAY['sales', 'eu'], 'orders'));
 ```
 

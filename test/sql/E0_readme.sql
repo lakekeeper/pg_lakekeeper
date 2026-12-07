@@ -13,7 +13,8 @@ SELECT pgl_test.ok((SELECT count(*) FROM (
     FROM pglakekeeper.namespace n
     JOIN pglakekeeper.tabular t USING (warehouse_id, namespace_id)
     WHERE n.warehouse_id = (SELECT warehouse_id FROM pglakekeeper.warehouse
-                            WHERE warehouse_name = 'wh_hard')
+                            WHERE project_id = '00000000-0000-0000-0000-000000000000'
+                              AND warehouse_name = 'wh_hard')
       AND n.namespace_name = ARRAY['sales', 'eu']
       AND t.name = 'orders') q) = 1,
     'the lookup-by-name example returns the one table');
@@ -28,7 +29,7 @@ SELECT pgl_test.ok((SELECT count(*) FROM (
     'the current snapshot query returns rows');
 
 SELECT pgl_test.ok((SELECT count(*) FROM (
-    SELECT t.full_name, f.name AS column_name, g.tag_name, g.value
+    SELECT t.full_name, f.field_id, f.name AS column_name, g.tag_name, g.value
     FROM pglakekeeper.tag g
     JOIN pglakekeeper.iceberg_table t
       ON t.warehouse_id = g.warehouse_id
@@ -43,6 +44,7 @@ SELECT pgl_test.ok((SELECT count(*) FROM (
 
 SELECT pgl_test.ok(
     pglakekeeper.load_table(
-        (SELECT warehouse_id FROM pglakekeeper.warehouse WHERE warehouse_name = 'wh_hard'),
+        (SELECT warehouse_id FROM pglakekeeper.warehouse
+          WHERE project_id = '00000000-0000-0000-0000-000000000000' AND warehouse_name = 'wh_hard'),
         ARRAY['sales', 'eu'], 'orders') IS NOT NULL,
     'the load_table example returns a document');

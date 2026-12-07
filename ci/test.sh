@@ -12,7 +12,10 @@ container=pg-lakekeeper-test-$pg
 docker build -q -t "$image" --build-arg "PG_MAJOR=$pg" -f "$root/ci/Dockerfile.test" "$root/ci" >/dev/null
 docker rm -fv "$container" >/dev/null 2>&1 || true
 docker run -d --name "$container" -e POSTGRES_PASSWORD=postgres -v "$root:/src:ro" "$image" >/dev/null
-trap 'docker rm -fv "$container" >/dev/null 2>&1 || true' EXIT INT TERM
+trap 'docker rm -fv "$container" >/dev/null 2>&1 || true' EXIT
+# A signal exits, so the EXIT trap cleans up once and the script does not resume.
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 waited=0
 # Over TCP: the entrypoint's temporary server listens only on the socket.

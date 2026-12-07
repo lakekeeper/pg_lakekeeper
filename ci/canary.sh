@@ -25,7 +25,10 @@ printf 'canary: comparing against %s\n' "$LAKEKEEPER_IMAGE"
 compose="docker compose -f $root/tools/fixture/docker-compose.yaml --env-file $env_file -p pg-lakekeeper-canary"
 
 $compose down -v --remove-orphans
-trap '$compose down -v' EXIT INT TERM
+trap '$compose down -v || true' EXIT
+# A signal exits, so the EXIT trap cleans up once and the script does not resume.
+trap 'exit 130' INT
+trap 'exit 143' TERM
 $compose up -d --wait --quiet-pull db
 $compose run --rm --quiet-pull migrate
 

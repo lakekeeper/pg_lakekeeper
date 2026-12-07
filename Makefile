@@ -40,7 +40,7 @@ $(EXTENSION)--$(EXTVERSION).sql: $(SQL_SRC)
 # A single script for a server where an extension cannot be installed.
 standalone: $(STANDALONE)
 
-$(STANDALONE): $(EXTENSION)--$(EXTVERSION).sql
+$(STANDALONE): $(EXTENSION)--$(EXTVERSION).sql $(EXTENSION).control
 	{ \
 	  echo 'BEGIN;'; \
 	  echo 'CREATE SCHEMA IF NOT EXISTS $(SCHEMA);'; \

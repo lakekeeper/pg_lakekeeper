@@ -44,16 +44,15 @@ AS $body$
            p.upstream_version,
            p.migration_count,
            p.latest_version
-    FROM pg_catalog.pg_extension e,
-         @extschema@._pin() p
-    WHERE e.extname = 'pg_lakekeeper'
+    FROM @extschema@._pin() p
+    LEFT JOIN pg_catalog.pg_extension e ON e.extname = 'pg_lakekeeper'
 $body$;
 
 CREATE VIEW @extschema@.info WITH (security_invoker = true) AS
     SELECT * FROM @extschema@._info();
 
 COMMENT ON VIEW @extschema@.info IS
-    'One row: the bound schema and the upstream build this extension tracks.';
+    'One row: the bound schema and the upstream build this extension tracks. extension_version is null for an installation from the standalone script.';
 
 CREATE FUNCTION @extschema@.check_schema()
 RETURNS TABLE (check_name text, status text, detail text)

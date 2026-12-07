@@ -2,11 +2,11 @@
 -- migrations working.
 
 SELECT pgl_test.ok(
-    (SELECT count(*) FROM lakekeeper.info) = 1,
+    (SELECT count(*) FROM pglakekeeper.info) = 1,
     'info returns exactly one row');
 
 SELECT pgl_test.ok(
-    (SELECT lakekeeper_schema FROM lakekeeper.info)
+    (SELECT lakekeeper_schema FROM pglakekeeper.info)
         = (SELECT n.nspname
            FROM pg_catalog.pg_class c
            JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
@@ -14,12 +14,12 @@ SELECT pgl_test.ok(
     'bound to the schema holding the upstream migrations');
 
 SELECT pgl_test.ok(
-    NOT EXISTS (SELECT 1 FROM lakekeeper.check_schema() WHERE status <> 'ok'),
+    NOT EXISTS (SELECT 1 FROM pglakekeeper.check_schema() WHERE status <> 'ok'),
     'every schema check reports ok');
 
 SELECT pgl_test.ok(
-    (SELECT count(*) FROM lakekeeper.migration WHERE success)
-        = (SELECT migration_count FROM lakekeeper.info),
+    (SELECT count(*) FROM pglakekeeper.migration WHERE success)
+        = (SELECT migration_count FROM pglakekeeper.info),
     'the migration view agrees with the pinned migration count');
 
 -- No installed view depends on an upstream relation. This is what lets
@@ -41,7 +41,7 @@ SELECT pgl_test.ok(
         JOIN pg_catalog.pg_class c
             ON c.oid = d.refobjid AND d.refclassid = 'pg_class'::regclass
         JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-        WHERE n.nspname = (SELECT lakekeeper_schema FROM lakekeeper.info)),
+        WHERE n.nspname = (SELECT lakekeeper_schema FROM pglakekeeper.info)),
     'no installed view depends on an upstream relation');
 
 SELECT pgl_test.ok(
@@ -55,16 +55,16 @@ SELECT pgl_test.ok(
           AND d.classid = 'pg_class'::regclass
           AND d.deptype = 'e'
           AND e.extname = 'pg_lakekeeper'
-          AND n.nspname <> 'lakekeeper'),
-    'every installed relation lives in the lakekeeper schema');
+          AND n.nspname <> 'pglakekeeper'),
+    'every installed relation lives in the pglakekeeper schema');
 
 SELECT pgl_test.ok(
-    to_regprocedure('lakekeeper._define(text)') IS NULL,
+    to_regprocedure('pglakekeeper._define(text)') IS NULL,
     'the installation helper is dropped when installation finishes');
 
 DROP EXTENSION pg_lakekeeper;
 CREATE EXTENSION pg_lakekeeper;
 
 SELECT pgl_test.ok(
-    (SELECT count(*) FROM lakekeeper.info) = 1,
+    (SELECT count(*) FROM pglakekeeper.info) = 1,
     'the extension reinstalls against a migrated database');

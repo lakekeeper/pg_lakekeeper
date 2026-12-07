@@ -16,8 +16,9 @@ ci/load-db.sh pgl_source
 # A named-schema deployment carries its binding in a setting the restoring
 # session reads at connection time, the same way the server is configured.
 if [ -n "${LAKEKEEPER_SCHEMA:-}" ]; then
-    psql -v ON_ERROR_STOP=1 -q -d pgl_source \
-        -c "ALTER ROLE postgres SET pg_lakekeeper.lakekeeper_schema = '$LAKEKEEPER_SCHEMA'"
+    psql -v ON_ERROR_STOP=1 -q -d pgl_source -v schema="$LAKEKEEPER_SCHEMA" <<'SQL'
+ALTER ROLE postgres SET pg_lakekeeper.lakekeeper_schema = :'schema';
+SQL
 fi
 
 echo '--- dump and restore ---'

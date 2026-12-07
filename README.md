@@ -56,7 +56,7 @@ service to deploy, monitor, or upgrade.
 ## Install
 
 Phase 1 is pure SQL. It is built and tested against the Lakekeeper 0.14.0
-release, and `SELECT * FROM lakekeeper.info` reports the exact upstream commit.
+release, and `SELECT * FROM pglakekeeper.info` reports the exact upstream commit.
 It needs PostgreSQL 15 or newer, because every view is a
 `security_invoker` view, and is tested on 15, 16, 17 and 18. Build it and install
 it into the PostgreSQL instance that hosts Lakekeeper's database (the
@@ -83,51 +83,55 @@ as a setting too, so that restoring into an empty database (where there is no
 migration table to find yet) binds to the right schema:
 
 ```sql
-ALTER DATABASE lakekeeper SET pg_lakekeeper.lakekeeper_schema = 'lk_catalog';
+ALTER DATABASE lakekeeper SET pg_lakekeeper.lakekeeper_schema = 'lakekeeper';
 ```
 
-`SELECT * FROM lakekeeper.check_schema()` reports what the installation is bound
+The extension's own views and functions go in the `pglakekeeper` schema, so
+Lakekeeper's schema can have any other name, `lakekeeper` included. Installation
+refuses a `pglakekeeper` schema that already holds other objects.
+
+`SELECT * FROM pglakekeeper.check_schema()` reports what the installation is bound
 to and whether the database still matches the upstream build the extension was
 written against.
 
 ## Using it
 
-Everything is a view or a function in the `lakekeeper` schema. Reading a view
+Everything is a view or a function in the `pglakekeeper` schema. Reading a view
 takes your own `SELECT` privilege on Lakekeeper's tables.
 
 ```sql
 -- Live tables and views, with their namespace path.
 SELECT w.warehouse_name, t.full_name, t.typ, t.location
-FROM lakekeeper.tabular t
-JOIN lakekeeper.warehouse w USING (warehouse_id)
+FROM pglakekeeper.tabular t
+JOIN pglakekeeper.warehouse w USING (warehouse_id)
 WHERE t.is_live
 ORDER BY 1, 2;
 
 -- One table by name. Resolving the namespace first reaches the unique index on
 -- (warehouse_id, namespace_id, name); full_name is for display and pattern search.
 SELECT t.full_name, t.metadata_location
-FROM lakekeeper.namespace n
-JOIN lakekeeper.tabular t USING (warehouse_id, namespace_id)
-WHERE n.warehouse_id = (SELECT warehouse_id FROM lakekeeper.warehouse
+FROM pglakekeeper.namespace n
+JOIN pglakekeeper.tabular t USING (warehouse_id, namespace_id)
+WHERE n.warehouse_id = (SELECT warehouse_id FROM pglakekeeper.warehouse
                         WHERE warehouse_name = 'demo')
   AND n.namespace_name = ARRAY['sales', 'eu']
   AND t.name = 'orders';
 
 -- What the current snapshot of a table holds.
 SELECT t.full_name, s.total_records, s.total_data_files, s.total_files_size
-FROM lakekeeper.iceberg_table t
-JOIN lakekeeper.table_snapshot s
+FROM pglakekeeper.iceberg_table t
+JOIN pglakekeeper.table_snapshot s
   ON s.warehouse_id = t.warehouse_id
  AND s.table_id = t.table_id
  AND s.snapshot_id = t.current_snapshot_id;
 
 -- Columns carrying a tag, across every table in the catalog.
 SELECT t.full_name, f.name AS column_name, g.tag_name, g.value
-FROM lakekeeper.tag g
-JOIN lakekeeper.iceberg_table t
+FROM pglakekeeper.tag g
+JOIN pglakekeeper.iceberg_table t
   ON t.warehouse_id = g.warehouse_id
  AND t.table_id = g.tabular_id
-JOIN lakekeeper.field f
+JOIN pglakekeeper.field f
   ON f.warehouse_id = t.warehouse_id
  AND f.tabular_id = t.table_id
  AND f.schema_id = t.current_schema_id
@@ -135,8 +139,8 @@ JOIN lakekeeper.field f
 WHERE g.target_type = 'column';
 
 -- The document the catalog would serve for one table.
-SELECT jsonb_pretty(lakekeeper.load_table(
-    (SELECT warehouse_id FROM lakekeeper.warehouse WHERE warehouse_name = 'demo'),
+SELECT jsonb_pretty(pglakekeeper.load_table(
+    (SELECT warehouse_id FROM pglakekeeper.warehouse WHERE warehouse_name = 'demo'),
     ARRAY['sales', 'eu'], 'orders'));
 ```
 
@@ -151,12 +155,18 @@ Full description of the objects and how they are put together:
 
 Nothing extra. `pg_dump` and `pg_restore` of the Lakekeeper database carry the
 extension with it, and the restore needs no manual step. A deployment using a
-named schema sets `pg_lakekeeper.lakekeeper_schema` at server, database or role
-level, so the setting is in effect when the restoring session connects.
+named schema needs `pg_lakekeeper.lakekeeper_schema` in effect when the restoring
+session connects. A setting at server or role level is. A database-level setting
+on the source database is restored only by `pg_restore --create`, so a restore
+into a database created beforehand needs the setting made on that database first:
+
+```sql
+ALTER DATABASE restored SET pg_lakekeeper.lakekeeper_schema = 'lakekeeper';
+```
 
 Upstream schema migrations are never blocked by this extension: upgrade
 Lakekeeper as you normally would. After an upgrade,
-`SELECT * FROM lakekeeper.check_schema()` says whether the installed extension
+`SELECT * FROM pglakekeeper.check_schema()` says whether the installed extension
 still matches the database.
 
 ## Proposed scope

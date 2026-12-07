@@ -1,5 +1,5 @@
 -- Grant assignments.
-SELECT pgl_test.inlined('SELECT * FROM lakekeeper."grant"');
+SELECT pgl_test.inlined('SELECT * FROM pglakekeeper."grant"');
  inlined 
 ---------
  
@@ -8,10 +8,10 @@ SELECT pgl_test.inlined('SELECT * FROM lakekeeper."grant"');
 SELECT resource_type, resource_name, privilege, principal_type,
        CASE principal_type
            WHEN 'user' THEN principal_id
-           ELSE (SELECT r.name FROM lakekeeper.role r WHERE r.role_id::text = principal_id)
+           ELSE (SELECT r.name FROM pglakekeeper.role r WHERE r.role_id::text = principal_id)
        END AS principal,
        tabular_type
-FROM lakekeeper."grant"
+FROM pglakekeeper."grant"
 ORDER BY resource_type, resource_name, privilege;
  resource_type |   resource_name    |    privilege     | principal_type | principal  | tabular_type  
 ---------------+--------------------+------------------+----------------+------------+---------------
@@ -26,9 +26,9 @@ ORDER BY resource_type, resource_name, privilege;
 (8 rows)
 
 SELECT pgl_test.ok(
-    (SELECT count(*) FROM lakekeeper."grant"
+    (SELECT count(*) FROM pglakekeeper."grant"
      WHERE principal_type = 'user' AND (user_id IS NULL OR role_id IS NOT NULL)) = 0
-    AND (SELECT count(*) FROM lakekeeper."grant"
+    AND (SELECT count(*) FROM pglakekeeper."grant"
          WHERE principal_type = 'role' AND (role_id IS NULL OR user_id IS NOT NULL)) = 0,
     'exactly one principal column is set per row');
  ok 
@@ -37,7 +37,7 @@ SELECT pgl_test.ok(
 (1 row)
 
 SELECT pgl_test.ok(
-    (SELECT count(*) FROM lakekeeper."grant" WHERE resource_type = 'server'
+    (SELECT count(*) FROM pglakekeeper."grant" WHERE resource_type = 'server'
                                                AND resource_name IS NOT NULL) = 0,
     'a server grant names no resource');
  ok 
@@ -46,7 +46,7 @@ SELECT pgl_test.ok(
 (1 row)
 
 SELECT pgl_test.ok(
-    (SELECT count(*) FROM lakekeeper."grant"
+    (SELECT count(*) FROM pglakekeeper."grant"
      WHERE resource_type <> 'server' AND resource_name IS NULL) = 0,
     'every other grant resolves a resource name');
  ok 
@@ -62,7 +62,7 @@ SELECT pgl_test.ok(
                 'resource', jsonb_build_object('type', g.resource_type,
                                                'warehouse-id', g.warehouse_id))
             ORDER BY g.privilege)
-     FROM lakekeeper."grant" g
+     FROM pglakekeeper."grant" g
      WHERE g.resource_type = 'warehouse')
     = (SELECT jsonb_agg(x - 'created-at' - 'recognized' ORDER BY x->>'privilege')
        FROM pgl_test.api a, jsonb_array_elements(a.body->'grants') x

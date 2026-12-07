@@ -1,24 +1,24 @@
 -- Tag definitions and the tags attached to objects.
-SELECT pgl_test.inlined('SELECT * FROM lakekeeper.tag_definition');
+SELECT pgl_test.inlined('SELECT * FROM pglakekeeper.tag_definition');
  inlined 
 ---------
  
 (1 row)
 
-SELECT pgl_test.inlined('SELECT * FROM lakekeeper.tag_allowed_value');
+SELECT pgl_test.inlined('SELECT * FROM pglakekeeper.tag_allowed_value');
  inlined 
 ---------
  
 (1 row)
 
-SELECT pgl_test.inlined('SELECT * FROM lakekeeper.tag WHERE warehouse_id = gen_random_uuid()');
+SELECT pgl_test.inlined('SELECT * FROM pglakekeeper.tag WHERE warehouse_id = gen_random_uuid()');
  inlined 
 ---------
  
 (1 row)
 
 SELECT name, description, scope, value_kind
-FROM lakekeeper.tag_definition
+FROM pglakekeeper.tag_definition
 ORDER BY name;
  name  |                 description                 |                         scope                         | value_kind 
 -------+---------------------------------------------+-------------------------------------------------------+------------
@@ -28,8 +28,8 @@ ORDER BY name;
 (3 rows)
 
 SELECT d.name, v.value
-FROM lakekeeper.tag_allowed_value v
-JOIN lakekeeper.tag_definition d USING (tag_definition_id)
+FROM pglakekeeper.tag_allowed_value v
+JOIN pglakekeeper.tag_definition d USING (tag_definition_id)
 ORDER BY d.name, v.value;
  name | value  
 ------+--------
@@ -40,7 +40,7 @@ ORDER BY d.name, v.value;
 
 SELECT tag_name, target_type, value, source,
        field_id IS NOT NULL AS on_column
-FROM lakekeeper.tag
+FROM pglakekeeper.tag
 ORDER BY target_type, tag_name;
  tag_name |  target_type  |  value   | source | on_column 
 ----------+---------------+----------+--------+-----------
@@ -53,7 +53,7 @@ ORDER BY target_type, tag_name;
 (6 rows)
 
 SELECT pgl_test.ok(
-    (SELECT count(DISTINCT target_type) FROM lakekeeper.tag) = 6,
+    (SELECT count(DISTINCT target_type) FROM pglakekeeper.tag) = 6,
     'tags are attached to every target kind the fixture covers');
  ok 
 ----
@@ -61,7 +61,7 @@ SELECT pgl_test.ok(
 (1 row)
 
 SELECT pgl_test.ok(
-    (SELECT array_agg(d.name ORDER BY d.name) FROM lakekeeper.tag_definition d)
+    (SELECT array_agg(d.name ORDER BY d.name) FROM pglakekeeper.tag_definition d)
         = (SELECT array_agg(x->>'name' ORDER BY x->>'name')
            FROM pgl_test.api a, jsonb_array_elements(a.body->'tag-definitions') x
            WHERE a.name = 'tag_definition_list'),

@@ -28,7 +28,7 @@ BEGIN
         RAISE EXCEPTION
             'pg_lakekeeper: % carries encryption keys, whose wrapped key material this extension does not read',
             t.full_name
-            USING HINT = 'Read this table through the catalog API. lakekeeper.table_encryption_key lists which keys it references.';
+            USING HINT = 'Read this table through the catalog API. @extschema@.table_encryption_key lists which keys it references.';
     END IF;
 
     SELECT jsonb_agg(@extschema@.schema_json(s.warehouse_id, s.table_id, s.schema_id)
@@ -180,7 +180,8 @@ BEGIN
        AND n.namespace_name = load_table.namespace
        AND t.name = load_table.name
        AND t.typ = 'table'
-       AND t.deleted_at IS NULL;
+       AND t.deleted_at IS NULL
+       AND t.metadata_location IS NOT NULL;
 
     IF NOT FOUND THEN
         RETURN NULL;

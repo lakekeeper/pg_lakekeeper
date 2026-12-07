@@ -34,9 +34,19 @@ req() {
     esac
 }
 
+# req runs in this shell rather than on the left of a pipe, where its exit
+# would end only the pipeline's subshell and jq would parse empty input.
+field() {  # jq-filter method url [body]
+    filter=$1
+    shift
+    req "$@" >/dev/null
+    jq -r "$filter" "$tmp/resp"
+}
+
 capture() {
     # Vended credentials are short-lived storage tokens, not catalog state.
-    req GET "$2" | jq -S 'del(."storage-credentials", .config)' > "$api/$1.json"
+    req GET "$2" >/dev/null
+    jq -S 'del(."storage-credentials", .config)' "$tmp/resp" > "$api/$1.json"
 }
 
 storage_profile='
@@ -52,12 +62,12 @@ storage_profile='
     }'
 
 warehouse() {  # name prefix extra-json
-    req POST "$mgmt/warehouse" "{
+    field '."warehouse-id"' POST "$mgmt/warehouse" "{
         \"warehouse-name\": \"$1\",
         \"project-id\": \"$default_project\",
         $(echo "$storage_profile" | sed "s/PREFIX/$2/")
         ${3:+, $3}
-    }" | jq -r '."warehouse-id"'
+    }"
 }
 
 default_project=00000000-0000-0000-0000-000000000000
@@ -71,9 +81,9 @@ req POST "$mgmt/user" '{"id": "oidc~alice", "name": "Alice Analyst",
 req POST "$mgmt/user" '{"id": "kubernetes~pipeline", "name": "Nightly Pipeline",
     "user-type": "application", "update-if-exists": true}' >/dev/null
 
-analysts=$(req POST "$mgmt/role" '{"name": "analysts",
-    "description": "Reads the sales warehouse"}' | jq -r .id)
-juniors=$(req POST "$mgmt/role" '{"name": "juniors"}' | jq -r .id)
+analysts=$(field .id POST "$mgmt/role" '{"name": "analysts",
+    "description": "Reads the sales warehouse"}')
+juniors=$(field .id POST "$mgmt/role" '{"name": "juniors"}')
 req POST "$mgmt/role" '{"name": "robots",
     "provider-id": "oidc", "source-id": "group-robots"}' >/dev/null
 
@@ -84,7 +94,7 @@ req POST "$mgmt/role/$juniors/members" '{"members": [
     {"type": "user", "id": "kubernetes~pipeline"}]}' >/dev/null
 
 # A second project, so project-scoped rows are never the only row.
-finance=$(req POST "$mgmt/project" '{"project-name": "finance"}' | jq -r '."project-id"')
+finance=$(field '."project-id"' POST "$mgmt/project" '{"project-name": "finance"}')
 
 # --- warehouses -------------------------------------------------------------
 wh_hard=$(warehouse wh_hard hard '"delete-profile": {"type": "hard"}')
@@ -140,7 +150,7 @@ req POST "$cat/namespaces/$eu/tables" '{
     "properties": {"owner": "analytics", "write.format.default": "parquet"},
     "stage-create": false}' >/dev/null
 
-orders=$(req GET "$cat/namespaces/$eu/tables/orders" | jq -r '.metadata."table-uuid"')
+orders=$(field '.metadata."table-uuid"' GET "$cat/namespaces/$eu/tables/orders")
 
 # Two appends, a branch and a tag, and both statistics kinds, so the snapshot
 # graph, the ref set and the log tables all carry more than one row.
@@ -206,7 +216,7 @@ req POST "$cat/namespaces/$eu/tables" '{
     "properties": {"format-version": "3"},
     "stage-create": false}' >/dev/null
 
-orders_v3=$(req GET "$cat/namespaces/$eu/tables/orders_v3" | jq -r '.metadata."table-uuid"')
+orders_v3=$(field '.metadata."table-uuid"' GET "$cat/namespaces/$eu/tables/orders_v3")
 
 # Row lineage, which only format version 3 carries: a snapshot names the range
 # of row ids it assigns, and may name the key its data files are encrypted with.
@@ -244,8 +254,7 @@ req POST "$cat/namespaces/logs/tables" '{
     "properties": {"format-version": "3"},
     "stage-create": false}' >/dev/null
 
-encrypted_v3=$(req GET "$cat/namespaces/logs/tables/encrypted_v3" \
-    | jq -r '.metadata."table-uuid"')
+encrypted_v3=$(field '.metadata."table-uuid"' GET "$cat/namespaces/logs/tables/encrypted_v3")
 req POST "$cat/namespaces/logs/tables/encrypted_v3" "{
     \"identifier\": {\"namespace\": [\"logs\"], \"name\": \"encrypted_v3\"},
     \"requirements\": [{\"type\": \"assert-table-uuid\", \"uuid\": \"$encrypted_v3\"}],
@@ -267,7 +276,7 @@ req POST "$cat/namespaces/logs/tables" '{
     "schema": {"type": "struct", "schema-id": 0, "fields": [
         {"id": 1, "name": "at", "required": true, "type": "timestamptz"}]},
     "stage-create": false}' >/dev/null
-audit=$(req GET "$cat/namespaces/logs/tables/audit" | jq -r '.metadata."table-uuid"')
+audit=$(field '.metadata."table-uuid"' GET "$cat/namespaces/logs/tables/audit")
 req POST "$mgmt/warehouse/$wh_hard/table/$audit/protection" '{"protected": true}' >/dev/null
 
 # Dropped from a hard-delete warehouse: the row goes away entirely.
@@ -323,7 +332,7 @@ req POST "$cat/namespaces/$eu/tables" '{
                    "write.target-file-size-bytes": "134217728"},
     "stage-create": false}' >/dev/null
 
-evolved=$(req GET "$cat/namespaces/$eu/tables/evolved" | jq -r '.metadata."table-uuid"')
+evolved=$(field '.metadata."table-uuid"' GET "$cat/namespaces/$eu/tables/evolved")
 ev="s3://warehouse/hard/sales/eu/evolved/metadata"
 
 commit_evolved() {  # updates-json
@@ -482,19 +491,18 @@ req POST "$gt/namespaces/logs/generic-tables" '{
     "schema": {"columns": [{"name": "event_id", "type": "string"}]}}' >/dev/null
 
 # --- tags -------------------------------------------------------------------
-pii=$(req POST "$mgmt/tag-definition" '{"name": "pii", "value-kind": "marker",
+pii=$(field .id POST "$mgmt/tag-definition" '{"name": "pii", "value-kind": "marker",
     "description": "Carries personally identifiable information",
-    "scope": ["warehouse", "namespace", "table", "view", "generic-table", "column"]}' \
-    | jq -r .id)
+    "scope": ["warehouse", "namespace", "table", "view", "generic-table", "column"]}')
 req POST "$mgmt/tag-definition" '{"name": "owner", "value-kind": "free-text",
     "scope": ["warehouse", "namespace", "table", "view", "generic-table", "column"]}' >/dev/null
 req POST "$mgmt/tag-definition" '{"name": "tier", "value-kind": "enumerated",
     "allowed-values": ["bronze", "silver", "gold"],
     "scope": ["warehouse", "namespace", "table", "view", "generic-table", "column"]}' >/dev/null
 
-eu_view=$(req GET "$cat/namespaces/$eu/views/eu_orders" | jq -r '.metadata."view-uuid"')
-delta=$(req GET "$gt/namespaces/logs/generic-tables" | jq -r '.identifiers[] | select(.name == "delta_events") | .id')
-sales_eu=$(req GET "$cat/namespaces/$eu" | jq -r '.properties.namespace_id')
+eu_view=$(field '.metadata."view-uuid"' GET "$cat/namespaces/$eu/views/eu_orders")
+delta=$(field '.identifiers[] | select(.name == "delta_events") | .id' GET "$gt/namespaces/logs/generic-tables")
+sales_eu=$(field .properties.namespace_id GET "$cat/namespaces/$eu")
 
 req PUT "$mgmt/warehouse/$wh_hard/tags/owner" '{"value": "platform"}' >/dev/null
 req PUT "$mgmt/warehouse/$wh_hard/namespace/$sales_eu/tags/tier" '{"value": "gold"}' >/dev/null

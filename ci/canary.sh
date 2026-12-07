@@ -17,12 +17,15 @@ else
           | jq -r '.sha[0:8]')
     LAKEKEEPER_IMAGE=quay.io/lakekeeper/catalog:$sha-amd64
 fi
-export LAKEKEEPER_IMAGE
+# The pinned digest names the pinned build, not the one under comparison.
+LAKEKEEPER_DIGEST=
+export LAKEKEEPER_IMAGE LAKEKEEPER_DIGEST
 printf 'canary: comparing against %s\n' "$LAKEKEEPER_IMAGE"
 
 compose="docker compose -f $root/tools/fixture/docker-compose.yaml --env-file $env_file -p pg-lakekeeper-canary"
 
 $compose down -v --remove-orphans
+trap '$compose down -v' EXIT INT TERM
 $compose up -d --wait --quiet-pull db
 $compose run --rm --quiet-pull migrate
 
@@ -31,8 +34,6 @@ observed=$($compose exec -T db psql -U postgres -d postgres -Atc \
      FROM _sqlx_migrations WHERE success")
 latest=$($compose exec -T db psql -U postgres -d postgres -Atc \
     "SELECT max(version) FROM _sqlx_migrations WHERE success")
-
-$compose down -v
 
 pinned=$(grep -oE "'[0-9a-f]{32}'::text" "$root/sql/005_pin.sql" | tr -d "'" | sed 's/::text//')
 

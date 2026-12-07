@@ -20,7 +20,7 @@ DECLARE
     line text;
 BEGIN
     FOR line IN EXECUTE 'EXPLAIN (COSTS OFF, VERBOSE) ' || query LOOP
-        IF line ~ 'Function Scan on lakekeeper\._' THEN
+        IF line ~ 'Function Scan on pglakekeeper\._' THEN
             RAISE EXCEPTION 'NOT INLINED: %', query;
         END IF;
     END LOOP;
@@ -102,11 +102,11 @@ DECLARE
     m   jsonb;
 BEGIN
     SELECT t.warehouse_id, t.table_id INTO wh, tid
-    FROM lakekeeper.iceberg_table t WHERE t.full_name = p_full_name;
+    FROM pglakekeeper.iceberg_table t WHERE t.full_name = p_full_name;
     SELECT a.body->'metadata' INTO m FROM pgl_test.api a WHERE a.name = p_api_name;
 
     section := 'properties';
-    matches := (SELECT jsonb_object_agg(p.key, p.value) FROM lakekeeper.table_property p
+    matches := (SELECT jsonb_object_agg(p.key, p.value) FROM pglakekeeper.table_property p
                 WHERE p.warehouse_id = wh AND p.table_id = tid)
                IS NOT DISTINCT FROM m->'properties';
     RETURN NEXT;
@@ -117,7 +117,7 @@ BEGIN
                     'min-snapshots-to-keep', r.min_snapshots_to_keep,
                     'max-snapshot-age-ms', r.max_snapshot_age_ms,
                     'max-ref-age-ms', r.max_ref_age_ms)))
-                FROM lakekeeper.table_ref r WHERE r.warehouse_id = wh AND r.table_id = tid),
+                FROM pglakekeeper.table_ref r WHERE r.warehouse_id = wh AND r.table_id = tid),
                        '{}'::jsonb)
                IS NOT DISTINCT FROM m->'refs';
     RETURN NEXT;
@@ -130,7 +130,7 @@ BEGIN
                     'manifest-list', s.manifest_list, 'schema-id', s.schema_id,
                     'summary', s.summary, 'first-row-id', s.first_row_id,
                     'added-rows', s.assigned_rows, 'key-id', s.key_id)))
-                 FROM lakekeeper.table_snapshot s WHERE s.warehouse_id = wh AND s.table_id = tid),
+                 FROM pglakekeeper.table_snapshot s WHERE s.warehouse_id = wh AND s.table_id = tid),
                 m->'snapshots', 'snapshots');
     RETURN NEXT;
 
@@ -138,7 +138,7 @@ BEGIN
     matches := (SELECT jsonb_agg(jsonb_build_object('snapshot-id', l.snapshot_id,
                                                     'timestamp-ms', l.timestamp_ms)
                                  ORDER BY l.sequence_number)
-                FROM lakekeeper.table_snapshot_log l WHERE l.warehouse_id = wh AND l.table_id = tid)
+                FROM pglakekeeper.table_snapshot_log l WHERE l.warehouse_id = wh AND l.table_id = tid)
                IS NOT DISTINCT FROM m->'snapshot-log';
     RETURN NEXT;
 
@@ -146,7 +146,7 @@ BEGIN
     matches := (SELECT jsonb_agg(jsonb_build_object('metadata-file', l.metadata_file,
                                                     'timestamp-ms', l.timestamp_ms)
                                  ORDER BY l.sequence_number)
-                FROM lakekeeper.table_metadata_log l WHERE l.warehouse_id = wh AND l.table_id = tid)
+                FROM pglakekeeper.table_metadata_log l WHERE l.warehouse_id = wh AND l.table_id = tid)
                IS NOT DISTINCT FROM m->'metadata-log';
     RETURN NEXT;
 
@@ -159,7 +159,7 @@ BEGIN
                                           'name', f.name, 'transform', f.transform)
                                       ORDER BY f.ordinal)
                                       FILTER (WHERE f.field_id IS NOT NULL), '[]'::jsonb) AS fields
-                      FROM lakekeeper.table_partition_field f
+                      FROM pglakekeeper.table_partition_field f
                       WHERE f.warehouse_id = wh AND f.table_id = tid
                       GROUP BY f.partition_spec_id) x),
                 m->'partition-specs', 'partition-specs');
@@ -174,7 +174,7 @@ BEGIN
                                           'direction', o.direction, 'null-order', o.null_order)
                                       ORDER BY o.ordinal)
                                       FILTER (WHERE o.source_id IS NOT NULL), '[]'::jsonb) AS fields
-                      FROM lakekeeper.table_sort_field o
+                      FROM pglakekeeper.table_sort_field o
                       WHERE o.warehouse_id = wh AND o.table_id = tid
                       GROUP BY o.sort_order_id) x),
                 m->'sort-orders', 'sort-orders');
@@ -186,7 +186,7 @@ BEGIN
                     'file-size-in-bytes', s.file_size_in_bytes,
                     'file-footer-size-in-bytes', s.file_footer_size_in_bytes,
                     'blob-metadata', s.blob_metadata) ORDER BY s.snapshot_id)
-                FROM lakekeeper.table_statistics s WHERE s.warehouse_id = wh AND s.table_id = tid),
+                FROM pglakekeeper.table_statistics s WHERE s.warehouse_id = wh AND s.table_id = tid),
                 m->'statistics', 'statistics');
     RETURN NEXT;
 
@@ -194,14 +194,14 @@ BEGIN
     matches := pgl_test.section_eq((SELECT jsonb_agg(jsonb_build_object(
                     'snapshot-id', s.snapshot_id, 'statistics-path', s.statistics_path,
                     'file-size-in-bytes', s.file_size_in_bytes) ORDER BY s.snapshot_id)
-                FROM lakekeeper.partition_statistics s WHERE s.warehouse_id = wh AND s.table_id = tid),
+                FROM pglakekeeper.partition_statistics s WHERE s.warehouse_id = wh AND s.table_id = tid),
                 m->'partition-statistics', 'partition-statistics');
     RETURN NEXT;
 
     section := 'schemas';
     matches := pgl_test.section_eq(
-                (SELECT jsonb_agg(lakekeeper.schema_json(wh, tid, s.schema_id))
-                 FROM lakekeeper.tabular_schema s WHERE s.warehouse_id = wh AND s.tabular_id = tid),
+                (SELECT jsonb_agg(pglakekeeper.schema_json(wh, tid, s.schema_id))
+                 FROM pglakekeeper.tabular_schema s WHERE s.warehouse_id = wh AND s.tabular_id = tid),
                 m->'schemas', 'schemas');
     RETURN NEXT;
 END
@@ -219,7 +219,7 @@ DECLARE
     m   jsonb;
 BEGIN
     SELECT v.warehouse_id, v.view_id INTO wh, vid
-    FROM lakekeeper.iceberg_view v WHERE v.full_name = p_full_name;
+    FROM pglakekeeper.iceberg_view v WHERE v.full_name = p_full_name;
     SELECT a.body->'metadata' INTO m FROM pgl_test.api a WHERE a.name = p_api_name;
 
     section := 'versions';
@@ -233,10 +233,10 @@ BEGIN
                         SELECT jsonb_agg(jsonb_build_object('type', r.typ, 'sql', r.sql,
                                                             'dialect', r.dialect)
                                          ORDER BY r.dialect)
-                        FROM lakekeeper.view_representation r
+                        FROM pglakekeeper.view_representation r
                         WHERE r.warehouse_id = vv.warehouse_id AND r.view_id = vv.view_id
                           AND r.version_id = vv.version_id))))
-                 FROM lakekeeper.view_version vv WHERE vv.warehouse_id = wh AND vv.view_id = vid),
+                 FROM pglakekeeper.view_version vv WHERE vv.warehouse_id = wh AND vv.view_id = vid),
                 m->'versions', 'versions');
     RETURN NEXT;
 
@@ -245,20 +245,20 @@ BEGIN
                     'version-id', l.version_id,
                     'timestamp-ms', floor(extract(epoch from l.timestamp_at) * 1000)::bigint)
                     ORDER BY l.created_at, l.version_id)
-                FROM lakekeeper.view_version_log l WHERE l.warehouse_id = wh AND l.view_id = vid)
+                FROM pglakekeeper.view_version_log l WHERE l.warehouse_id = wh AND l.view_id = vid)
                IS NOT DISTINCT FROM m->'version-log';
     RETURN NEXT;
 
     section := 'properties';
-    matches := coalesce((SELECT jsonb_object_agg(p.key, p.value) FROM lakekeeper.view_property p
+    matches := coalesce((SELECT jsonb_object_agg(p.key, p.value) FROM pglakekeeper.view_property p
                          WHERE p.warehouse_id = wh AND p.view_id = vid), '{}'::jsonb)
                IS NOT DISTINCT FROM m->'properties';
     RETURN NEXT;
 
     section := 'schemas';
     matches := pgl_test.section_eq(
-                (SELECT jsonb_agg(lakekeeper.schema_json(wh, vid, s.schema_id))
-                 FROM lakekeeper.tabular_schema s WHERE s.warehouse_id = wh AND s.tabular_id = vid),
+                (SELECT jsonb_agg(pglakekeeper.schema_json(wh, vid, s.schema_id))
+                 FROM pglakekeeper.tabular_schema s WHERE s.warehouse_id = wh AND s.tabular_id = vid),
                 m->'schemas', 'schemas');
     RETURN NEXT;
 END

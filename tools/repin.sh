@@ -9,6 +9,8 @@ env_file=$root/tools/fixture/upstream.env
 
 compose="docker compose -f $root/tools/fixture/docker-compose.yaml --env-file $env_file"
 
+$compose down -v --remove-orphans
+trap '$compose down -v' EXIT INT TERM
 $compose up -d --wait db
 $compose run --rm --quiet-pull migrate
 

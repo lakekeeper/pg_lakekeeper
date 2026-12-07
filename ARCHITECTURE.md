@@ -9,7 +9,7 @@ the network.
 ## Objects
 
 The extension creates two objects per published relation, in its own schema
-(`lakekeeper`):
+(`pglakekeeper`):
 
 - a function named with a leading underscore (`_warehouse`, `_tabular`, `_field`),
   `LANGUAGE sql STABLE`, whose body is one `SELECT` over Lakekeeper's tables and
@@ -53,8 +53,10 @@ named by that check.
 
 Because the binding is fixed at installation, a deployment that puts Lakekeeper in
 a named schema sets `pg_lakekeeper.lakekeeper_schema` at server, database or role
-level. A setting at any of those levels is in effect when `pg_restore` opens its
-connection, which is what keeps restore a single command.
+level, and the setting has to be in effect when `pg_restore` opens its connection
+to the target database. A server or role setting is. A database-level setting is
+in effect only when `pg_restore --create` recreates the database with it, or when
+it was made on the target database before the restore.
 
 ## Why the function layer exists
 
@@ -196,7 +198,8 @@ has no equality index; it is for display and for `LIKE`.
 Every view is `security_invoker`, so reading one checks the caller's privileges on
 Lakekeeper's tables. Installation grants `USAGE` on the extension schema and
 `SELECT` on its views to `PUBLIC`, which gives a role exactly the catalog rows it
-could already read and nothing else.
+could already read and nothing else. Those grants cover every relation in the
+schema, so installation refuses a schema that already holds other objects.
 
 ## Version pinning
 

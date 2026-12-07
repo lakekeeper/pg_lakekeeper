@@ -16,9 +16,10 @@ for f in test/fixture/schema.sql test/fixture/data.sql; do
 done
 
 if [ -n "${LAKEKEEPER_SCHEMA:-}" ]; then
-    psql -v ON_ERROR_STOP=1 -q -d "$db" \
-        -c "ALTER SCHEMA public RENAME TO \"$LAKEKEEPER_SCHEMA\"" \
-        -c "CREATE SCHEMA public"
+    psql -v ON_ERROR_STOP=1 -q -d "$db" -v schema="$LAKEKEEPER_SCHEMA" <<'SQL'
+ALTER SCHEMA public RENAME TO :"schema";
+CREATE SCHEMA public;
+SQL
 fi
 
 psql -v ON_ERROR_STOP=1 -d "$db" -c 'CREATE EXTENSION pg_lakekeeper'

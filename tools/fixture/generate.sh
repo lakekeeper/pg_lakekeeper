@@ -13,6 +13,7 @@ compose="docker compose -f $root/tools/fixture/docker-compose.yaml --env-file $e
 fixture=$root/test/fixture
 
 $compose down -v --remove-orphans
+trap '$compose down -v' EXIT INT TERM
 $compose up -d --wait --quiet-pull lakekeeper
 
 rm -rf "$fixture"
@@ -30,7 +31,5 @@ dump --schema-only > "$fixture/schema.sql"
 dump --data-only --column-inserts --disable-triggers > "$fixture/data.sql"
 
 printf '%s\n' "$LAKEKEEPER_IMAGE" "$LAKEKEEPER_DIGEST" > "$fixture/UPSTREAM"
-
-$compose down -v
 
 wc -l "$fixture/schema.sql" "$fixture/data.sql"

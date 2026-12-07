@@ -1,5 +1,6 @@
 EXTENSION  = pg_lakekeeper
 EXTVERSION = 0.1
+SCHEMA    := $(shell sed -n "s/^schema = '\(.*\)'/\1/p" $(EXTENSION).control)
 
 # Ordered: the binding and the pin must install before anything that uses them.
 SQL_SRC = \
@@ -42,9 +43,9 @@ standalone: $(STANDALONE)
 $(STANDALONE): $(EXTENSION)--$(EXTVERSION).sql
 	{ \
 	  echo 'BEGIN;'; \
-	  echo 'CREATE SCHEMA IF NOT EXISTS lakekeeper;'; \
+	  echo 'CREATE SCHEMA IF NOT EXISTS $(SCHEMA);'; \
 	  echo 'SET LOCAL check_function_bodies = off;'; \
-	  sed -e '/^\\echo/d' -e 's/@extschema@/lakekeeper/g' $<; \
+	  sed -e '/^\\echo/d' -e 's/@extschema@/$(SCHEMA)/g' $<; \
 	  echo 'COMMIT;'; \
 	} > $@
 

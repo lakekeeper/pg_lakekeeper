@@ -39,14 +39,13 @@ services:
         mc mb --ignore-existing fixture/warehouse
 
   migrate:
-    image: ${LAKEKEEPER_IMAGE}
+    image: ${LAKEKEEPER_IMAGE}${LAKEKEEPER_DIGEST:+@${LAKEKEEPER_DIGEST}}
     environment: &lakekeeper_env
       - LAKEKEEPER__PG_ENCRYPTION_KEY=fixture-key-not-secret
       - LAKEKEEPER__PG_DATABASE_URL_READ=postgresql://postgres:postgres@db:5432/postgres
       - LAKEKEEPER__PG_DATABASE_URL_WRITE=postgresql://postgres:postgres@db:5432/postgres
       - LAKEKEEPER__AUTHZ_BACKEND=allowall
       - RUST_LOG=info
-      - LAKEKEEPER__PG_SCHEMA
     command: ["migrate"]
     restart: "no"
     depends_on:
@@ -54,7 +53,7 @@ services:
         condition: service_healthy
 
   lakekeeper:
-    image: ${LAKEKEEPER_IMAGE}
+    image: ${LAKEKEEPER_IMAGE}${LAKEKEEPER_DIGEST:+@${LAKEKEEPER_DIGEST}}
     environment: *lakekeeper_env
     command: ["serve"]
     healthcheck:

@@ -41,6 +41,7 @@ $(EXTENSION)--$(EXTVERSION).sql: $(SQL_SRC)
 standalone: $(STANDALONE)
 
 $(STANDALONE): $(EXTENSION)--$(EXTVERSION).sql $(EXTENSION).control
+	@test -n '$(SCHEMA)' || { echo "no schema = '...' line in $(EXTENSION).control" >&2; exit 1; }
 	{ \
 	  echo 'BEGIN;'; \
 	  echo 'CREATE SCHEMA IF NOT EXISTS $(SCHEMA);'; \

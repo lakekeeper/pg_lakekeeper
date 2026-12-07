@@ -1,0 +1,5 @@
+# The pg_regress suite and the fixture it runs against, which
+# tools/fixture/generate.sh builds from the pinned upstream image, are test
+# code and data, not shipped source.
+exclude_paths:
+  - "test/**"
